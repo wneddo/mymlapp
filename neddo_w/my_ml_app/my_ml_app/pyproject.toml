@@ -1,0 +1,12 @@
+[project]
+name = "c-store-segments"
+version = "1.0.0"
+description = "Mountain West convenience-store shopper segments - Streamlit app over a distilled sklearn model"
+requires-python = ">=3.10"
+dependencies = [
+    "streamlit>=1.30",
+    "lets-plot>=1.0",
+    "pandas>=2.0",
+    "numpy>=1.24",
+    "scikit-learn==1.7.2",
+]

@@ -1,0 +1,6 @@
+services:
+  streamlit:
+    build: .
+    container_name: c-store-segments
+    ports:
+      - "8501:8501"
