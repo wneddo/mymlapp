@@ -112,8 +112,10 @@ INSIGHTS = {
     "segment_sizes": (
         "The sample is stratified (~6,100 shoppers per segment) so every segment "
         "is well represented. In the full population the shares are very "
-        "different: 8.6% / 7.2% / 84.2% — Segment 2, the Mainstream Mountain-West "
-        "Regulars, is where most of the 8M shoppers live."
+        "different: 25.2% / 50.2% / 24.6% — Segment 1, the Mainstream Mountain-West "
+        "Regulars, is the largest, while the two actionable archetypes — the "
+        "desert-Southwest value segment and the affluent enclaves — each cover "
+        "about a quarter of shoppers."
     ),
     "feature_explorer": (
         "The dropdown lists only the model's ten most important features — "
@@ -143,18 +145,17 @@ with st.expander("Model overview — feature table (X) and target (Y)"):
     st.markdown(
         "**Business question:** which Mountain West convenience-store shoppers "
         "should be targeted differently, and how?\n\n"
-        "**X (features):** one row per shopper's sampled visit, 51 features "
-        "built in Databricks — basket attributes (total, items, tender, "
-        "discounts), store context (chain size, location), area demographics "
-        "(ZIP/PUMA income, poverty, home values, traffic) and store operations "
-        "(avg transaction value, fuel & services share, loyalty and repeat "
-        "rates, traffic-adjusted volume). Saved as `challenge6_x_table` plus "
+        "**X (features):** one row per shopper's sampled visit — 65 features "
+        "built in Databricks (basket attributes, store context, ZIP/PUMA area "
+        "demographics, and Challenge 4/5 store operations), then pruned by a "
+        "feature-importance selection step down to the 20 features the final "
+        "model actually trains on. Saved as `challenge6_x_table` plus "
         "`challenge6_store_features` in Unity Catalog.\n\n"
         "**Y (target):** a segment assignment (0/1/2) for all 8,013,141 "
-        "shoppers. Unsupervised random-forest proximities (Breiman) + Ward "
-        "clustering on a 30,000-shopper sample, scaled to the full "
-        "population with a distilled Spark RandomForestClassifier "
-        "(`customer_segments_4tb`).\n\n"
+        "shoppers (100% of the cohort). Unsupervised random-forest "
+        "proximities (Breiman) + Ward clustering on a 39,959-shopper sample, "
+        "scaled to the population with a distilled Spark "
+        "RandomForestClassifier (`customer_segments_4tb`).\n\n"
         "**Unique insight:** the model separated shoppers mainly by *where "
         "and in what kind of store* they shop — geography and area "
         "demographics, not basket behavior. See the Insights tab for the "
@@ -203,6 +204,21 @@ with tab_explore:
             ((means - mu).abs() / sd).max(axis=0).sort_values(ascending=False).index[:10].tolist()
         )
     st.caption("The dropdown lists the model's 10 most important features.")
+    with st.expander("How to read these charts"):
+        st.markdown(
+            "**Violin** — one shape per segment; the shape is widest where "
+            "most of that segment's shoppers sit on the feature. A violin "
+            "that stretches higher than the others means that segment's "
+            "shoppers occupy a different band (e.g. higher home values).\n\n"
+            "**Density** — the same distributions as curves: a peak is where "
+            "shoppers concentrate; two separated peaks across segments mean "
+            "the feature genuinely splits them.\n\n"
+            "**Boxplot** — center line = median, box = middle 50% of shoppers, "
+            "whiskers = typical range. A box shifted up or down vs the others "
+            "is the cleanest median comparison.\n\n"
+            "Rule of thumb: a feature only earns a bullet on the Insights "
+            "tab when the standardized deviation passes |z| > 0.3."
+        )
     label = st.selectbox("Feature", [FEATURE_LABELS[c] for c in TOP_FEATURES])
     col = [c for c in TOP_FEATURES if FEATURE_LABELS[c] == label][0]
     d = df[["segment", col]].dropna()
@@ -249,15 +265,17 @@ with tab_profiles:
 # The differentiator bullets are computed live from the shipped sample (each
 # segment's mean vs the whole-sample mean, standardized), so they stay correct
 # if the model is re-scored. The persona text was written from the current
-# model run (30k-sample unsupervised RF, Dec 2026).
+# model run (unsupervised RF on a ~40k-shopper proximity sample, Dec 2026).
 PERSONAS = {
     "Segment 0": {
         "name": "Southwest Metro Value Shoppers",
         "blurb": (
-            "Shoppers at large, high-volume stores in lower-income NV/AZ metro "
-            "areas — the busiest stores of any segment (125K unique shoppers "
-            "vs 65K typical) leaning hardest on paid services (21% of lines "
-            "vs 4% overall). They pay with debit more often than anyone else."
+            "Shoppers at stores in the lower-income desert Southwest — "
+            "Arizona, New Mexico and Nevada (41% / 38% / 21% of the segment) — "
+            "where household income runs $56K vs $76K overall, poverty is 19% "
+            "vs 13%, and home values sit around $240K vs $391K. Their stores "
+            "sit on the busiest corridors (61K vehicles/day nearby vs 46K "
+            "typical) and run cash-heavier than peer stores."
         ),
         "recs": [
             "Fuel + services bundles (car wash / ATM promo with a fill-up)",
@@ -266,30 +284,33 @@ PERSONAS = {
         ],
     },
     "Segment 1": {
-        "name": "Colorado Affluent Quick-Stops",
-        "blurb": (
-            "Colorado shoppers in the richest areas of any segment — $102K "
-            "household income, 3% vacancy, 8% poverty — and the oldest-skewing "
-            "communities (% over 21 = 79.7 vs 74.4 overall)."
-        ),
-        "recs": [
-            "Premium grab-and-go / fresh SKUs and coffee programs",
-            "Credit-card rewards tie-ins (points multipliers)",
-            "Upscale lottery and impulse placement at the register",
-        ],
-    },
-    "Segment 2": {
         "name": "Mainstream Mountain-West Regulars",
         "blurb": (
-            "The mass segment (84% of shoppers), spread across every state — "
-            "younger, quieter-area shoppers with the most credit-leaning mix "
-            "(63% credit). No single feature deviates much (top |z| = 0.22), "
+            "The mass segment (50% of shoppers), spread across all eight "
+            "states — quieter-area shoppers (nearby traffic 28K vs 46K overall) "
+            "in higher-vacancy areas (17% vs 13%), with a credit-leaning mix "
+            "(63% credit). No single feature deviates much (top |z| = 0.33), "
             "which is what makes them mainstream."
         ),
         "recs": [
             "Everyday low price / loyalty points on staples",
             "Targeted discounts on higher-margin categories",
             "Store-level assortment tuned to younger households",
+        ],
+    },
+    "Segment 2": {
+        "name": "Affluent Enclave Quick-Stops",
+        "blurb": (
+            "The wealthiest segment — $99K household income, $521K census "
+            "home values, 8% poverty, just 5% vacancy — anchored in Colorado "
+            "(43%) with affluent Arizona, Utah and Nevada enclaves (22% / "
+            "21% / 15%), on busy corridors (67K vehicles/day) with the "
+            "highest-volume stores (518 transactions vs 444 typical)."
+        ),
+        "recs": [
+            "Premium grab-and-go / fresh SKUs and coffee programs",
+            "Credit-card rewards tie-ins (points multipliers)",
+            "Upscale lottery and impulse placement at the register",
         ],
     },
 }
@@ -307,6 +328,20 @@ with tab_insights:
         "sample — the segment mean vs the whole-sample mean, standardized "
         "(z-score). Only meaningful deviations (|z| > 0.3) are shown."
     )
+    with st.expander("How the AI segments were built — and what is hand-written"):
+        st.markdown(
+            "**The segments (the model's Y)** were not hand-labeled. No one told "
+            "the model what the groups should be: it measured how often pairs of "
+            "shoppers end up together in the same random-forest leaves (Breiman "
+            "proximities), clustered those similarities (Ward), and a second, "
+            "distilled random forest was trained on those cluster labels to "
+            "score all 8,013,141 shoppers.\n\n"
+            "**What's computed vs written:** the 'What makes them different' "
+            "bullets are generated live from the shipped sample — segment mean "
+            "vs whole-sample mean, standardized. Only the persona names, blurbs "
+            "and recommendations are written by us, and each one cites the "
+            "numbers it was built from."
+        )
     for seg in counts.index:
         z_seg = (means.loc[seg] - mu) / sd
         top = z_seg.reindex(z_seg.abs().sort_values(ascending=False).index)
@@ -321,6 +356,12 @@ with tab_insights:
             col1, col2 = st.columns(2)
             with col1:
                 st.markdown("**What makes them different**")
+                if top.empty:
+                    st.markdown(
+                        "_No feature clears the |z| > 0.3 bar — this segment's "
+                        "store areas look like the overall average, which is "
+                        "itself the finding (the mainstream archetype)._"
+                    )
                 for c, zv in top.items():
                     arrow = "\u2191" if zv > 0 else "\u2193"
                     st.markdown(
@@ -355,6 +396,39 @@ with tab_insights:
         "segments are best described as store-area archetypes rather than "
         "distinct basket behaviors."
     )
+    with st.expander("Why this matters when the chain already tracks its customers"):
+        st.markdown(
+            "Loyalty and deal data answer **what a known shopper buys** — they "
+            "optimize offers for people already identified, mostly for "
+            "retention. These segments answer a different question: **what "
+            "kind of trade area is this store in?** The model separated "
+            "shoppers by where their stores sit — income, poverty, home "
+            "values, vacancy, road traffic — not by basket. That means:\n\n"
+            "- The segmentation covers **anonymous walk-ins** (cash and credit "
+            "shoppers who never opt in), not just loyalty members.\n"
+            "- It drives **store-level decisions** — assortment, pricing, "
+            "services by archetype — not only per-customer coupons.\n"
+            "- It supports **acquisition and site strategy** (which archetypes "
+            "to grow in), which purchase-history deals cannot see because "
+            "they only look backward at customers who already transacted."
+        )
+    with st.expander("What this model does NOT capture (known limits)"):
+        st.markdown(
+            "- **No time series:** each shopper is scored on one sampled visit "
+            "from an Oct 2024 – Sep 2026 window. Seasonality, trends and habit "
+            "change are not modeled — per-shopper rollups over time are the "
+            "natural next step.\n"
+            "- **Store-area archetypes, not individuals:** two shoppers at the "
+            "same store share nearly every area feature, so the model separates "
+            "trade areas more than people — exactly why basket traits barely "
+            "register.\n"
+            "- **One visit, not a relationship:** rows are deduplicated to one "
+            "per shopper, so visit frequency enters only indirectly (store "
+            "repeat-shopper rates, visit stability).\n"
+            "- **The app's live numbers come from the stratified sample shipped "
+            "with it;** the full 8,013,141-shopper scoring lives in Databricks "
+            "(`customer_segments_4tb`)."
+        )
 
     # --- What drives the model: feature importances + why --------------------
     st.header("What drives the model — most important features")
@@ -375,13 +449,16 @@ with tab_insights:
             height=440,
         )
         WHY = {
-            "txn_x_poverty": "Store volume x area poverty — Segment 1's strongest differentiator (z = +1.24), driven by Colorado's high-volume stores; Segment 0's volume story shows up in store size and traffic instead.",
-            "poverty_rate": "ZIP poverty rate — Segment 0 areas sit around 21% vs 13% overall; Segment 1 areas are the richest (~8%).",
-            "stability_vs_peers": "Visit stability vs peers — how regular a shopper's visits are relative to others; the model's #3 feature even though no segment's mean shifts far on it.",
-            "census_vacancy_rate": "Area vacancy — affluent low-vacancy neighborhoods define Segment 1; higher-vacancy areas lean Segment 2.",
-            "median_household_income": "Area income — roughly $53K in Segment 0's areas vs $102K in Segment 1's.",
-            "census_median_home_value": "Home values track the same affluence split as income.",
-            "median_family_income": "Family income — the mass Segment 2 sits in the middle-to-lower band.",
+            "census_median_home_value": "Home values track the affluence split — now the model's #1 feature: $240K in Segment 0's areas vs $521K in Segment 2's ($391K overall).",
+            "median_household_income": "Area income — roughly $56K in Segment 0's areas vs $99K in Segment 2's ($76K overall).",
+            "LATITUDE": "Store latitude — a compact geography proxy: the affluent Segment 2 leans Colorado/Utah while Segment 0 sits in the southern desert states.",
+            "census_vacancy_rate": "Area vacancy — affluent low-vacancy neighborhoods define Segment 2 (5% vs 13% overall); higher-vacancy areas lean the mainstream Segment 1 (17%).",
+            "LONGITUDE": "Store longitude — the east-west counterpart of latitude, separating the Colorado/Utah mountain stores from the Arizona/New Mexico desert stores.",
+            "txn_x_poverty": "Store volume x area poverty — a mid-ranked feature; the affluent Segment 2 pairs high store volume with low-poverty areas (z = +0.26).",
+            "poverty_rate": "ZIP poverty rate — Segment 0 areas sit around 19% vs 13% overall; Segment 2's sit at 8%.",
+            "median_home_value": "Home values (block-group measure) track the same affluence split as the census ZCTA values.",
+            "stability_vs_peers": "Visit stability vs peers — how regular a shopper's visits are relative to others; a mid-ranked model feature (#9 of the top 10) even though no segment's mean shifts far on it.",
+            "nearby_traffic": "Vehicles passing the store daily — Segment 0 (61K) and the affluent Segment 2 (67K) sit on busier corridors than the 46K typical store; mainstream Segment 1 sits quieter (28K).",
         }
         st.markdown("**Why each matters**")
         for feat, val in imp.items():
@@ -406,6 +483,12 @@ with tab_predict:
             "total: nudge it and watch how little it changes, because "
             "geography and area demographics, not baskets, separate the "
             "segments."
+        )
+        st.markdown(
+            "**Try it live:** sweep the area sliders (income, home value, "
+            "poverty, vacancy) to an extreme and watch the prediction move; "
+            "then drag the basket total end-to-end and watch it barely "
+            "change — that contrast is the finding."
         )
     else:
         st.markdown(
